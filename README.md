@@ -54,3 +54,8 @@ Then select **semantic** mode in the search bar.
 Run `cc-import` on each new export as it arrives, then `cc-embed`. Both are
 incremental: only conversations that actually changed are rebuilt, and vectors are
 cached by content, so re-embedding happens only for prose that is genuinely new.
+
+The project's `.envrc` puts `.venv/bin` on PATH via [direnv](https://direnv.net)
+(`direnv allow` once), so inside this directory the `uv run` prefix is
+unnecessary: `cc-status` just works. Unlike `uv run`, bare commands don't
+auto-sync the venv -- run `uv sync` after changing dependencies or entry points.
