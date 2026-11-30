@@ -61,4 +61,6 @@ cached by content, so re-embedding happens only for prose that is genuinely new.
 The project's `.envrc` puts `.venv/bin` on PATH via [direnv](https://direnv.net)
 (`direnv allow` once), so inside this directory the `uv run` prefix is
 unnecessary: `cc-status` just works. Unlike `uv run`, bare commands don't
-auto-sync the venv -- run `uv sync` after changing dependencies or entry points.
+auto-sync the venv -- after changing dependencies or entry points re-run
+`uv sync`, adding `--extra semantic` if you use semantic search (a bare
+`uv sync` prunes the extra back out).
