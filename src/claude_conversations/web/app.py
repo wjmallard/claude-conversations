@@ -344,12 +344,36 @@ def conversation(uuid):
     if nav:
         for msg, switcher in zip(messages, _branch_switchers(nav, raws)):
             msg["branch"] = switcher
+        # Which tree segment each path message belongs to, for its "you are here" glyph:
+        # a segment starts at the path head and at every forked turn (exactly where the
+        # dot switcher renders), so this is a running marker down the path.
+        seg = None
+        for msg in messages:
+            if seg is None or msg["branch"]:
+                seg = msg["uuid"]
+            msg["seg"] = seg
     if request.args.get("partial"):
         # Just the thread markup, for the client-side branch swap (which keeps the reader's
-        # place instead of reloading to the top); the new path length rides in a header.
+        # place instead of reloading to the top); the new path length rides in a header. The
+        # tree dialog is not re-sent -- it re-lights the current path client-side (see
+        # detail.html).
         return Response(
-            render_template("_messages.html", messages=messages, uuid=uuid),
+            render_template(
+                "_messages.html",
+                messages=messages,
+                uuid=uuid,
+                branched=bool(nav),
+            ),
             headers={"X-Path-Len": str(len(messages))},
+        )
+    # The branch tree behind the pop-over: the whole structure collapsed to segments, the
+    # rendered path lit. Built from the same nav (no extra query), only on a full load.
+    tree = None
+    if nav:
+        tree = parse.build_branch_tree(
+            nav["children"],
+            nav["newest_leaf"],
+            {r.get("uuid") for r in raws},
         )
     return render_template(
         "detail.html",
@@ -359,6 +383,7 @@ def conversation(uuid):
         leaf=leaf,
         n_leaves=len(leaves),
         path_len=len(messages),
+        tree=tree,
     )
 
 

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ meta.name or 'Conversation' }}{% endblock %}
 {% block content %}
+{% set branched = n_leaves and n_leaves > 1 %}
 <div class="convhead">
   <a class="back" href="{{ url_for('index') }}">&larr; all conversations</a>
   <h1>{{ meta.name or '(untitled)' }}</h1>
@@ -8,7 +9,7 @@
     {{ meta.created_at | fmt_ts }}{% if meta.updated_at %} &rarr; {{ meta.updated_at | fmt_ts }}{% endif %}
     {% if n_leaves and n_leaves > 1 %}
     &middot; <span id="pathlen">{{ path_len }}</span> of {{ meta.n_messages }} messages
-    &middot; <span class="muted">{{ n_leaves }} branches</span>
+    &middot; <button type="button" class="treeopen" id="treeopen" title="show the branch tree">{{ n_leaves }} branches</button>
     {% else %}
     &middot; {{ meta.n_messages }} messages
     {% endif %}
@@ -58,6 +59,23 @@
 {# Reserved scroll room: when switching to a short branch leaves the page too short to
    hold the fork in place, the swap grows this so the pin is reachable (see below). #}
 <div id="thread-pad" aria-hidden="true"></div>
+
+{% if tree %}
+{# The branch tree pop-over: every path as a segment tree, opened from the meta line or
+   any message's "you are here" glyph (which rings the segment holding that message).
+   A native dialog -- Esc and ::backdrop come free; clicking a node swaps in place. #}
+<dialog id="treedialog" aria-label="branch tree">
+  <div class="treedialog-inner">
+    <div class="treedialog-head">
+      <span>branch tree <span class="muted">&middot; {{ n_leaves }} branches &middot; {{ meta.n_messages }} messages</span></span>
+      <button type="button" class="treedialog-close" aria-label="close">&times;</button>
+    </div>
+    <div class="treedialog-body">
+      {% include "_branchtree.html" %}
+    </div>
+  </div>
+</dialog>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
@@ -70,7 +88,37 @@
     if (!thread) return;
     var pad = document.getElementById('thread-pad');
     var uuid = thread.dataset.uuid;
+    var dialog = document.getElementById('treedialog');
     if (history.scrollRestoration) history.scrollRestoration = 'manual';
+
+    // Re-light the tree's current path after a swap: a segment is on the path to `leaf`
+    // iff that leaf sits in its subtree (data-tips lists every leaf beneath the segment).
+    // A "you are here" ring is stale once the path changes, so it clears here too.
+    function paintTree(leaf) {
+      if (!dialog) return;
+      var needle = ' ' + leaf + ' ';
+      dialog.querySelectorAll('a.seg').forEach(function (s) {
+        s.classList.toggle('on', (' ' + (s.getAttribute('data-tips') || '') + ' ').indexOf(needle) !== -1);
+        s.classList.remove('here');
+      });
+    }
+
+    // Open the pop-over. From a message's glyph, ring the segment holding that message
+    // and center it; from the meta line, just center the tip of the current path.
+    function openTree(seg) {
+      if (!dialog) return;
+      dialog.querySelectorAll('a.seg.here').forEach(function (s) { s.classList.remove('here'); });
+      var target = null;
+      if (seg) {
+        target = dialog.querySelector('a.seg[data-start="' + seg + '"]');
+        if (target) target.classList.add('here');
+      } else {
+        var ons = dialog.querySelectorAll('a.seg.on');
+        target = ons.length ? ons[ons.length - 1] : null;
+      }
+      dialog.showModal();
+      if (target) target.scrollIntoView({ block: 'center' });
+    }
 
     function leafOf(href) {
       var m = /[?&]leaf=([0-9a-fA-F-]{36})/.exec(href || '');
@@ -83,8 +131,14 @@
       history.replaceState({ leaf: current }, '', '/c/' + uuid + '?leaf=' + current);
     }
 
-    function swap(leaf, anchorId, push) {
-      var anchor = anchorId ? document.getElementById('m-' + anchorId) : null;
+    // opts: { pinId } holds that message at its screen position (the dots, so your place
+    // survives a same-fork flip); { flashId } scrolls to and flashes that message (the
+    // tree pop-over, a jump to a possibly-distant branch). Either may be absent
+    // (Back/Forward).
+    function swap(leaf, opts, push) {
+      opts = opts || {};
+      var pinId = opts.pinId || null;
+      var anchor = pinId ? document.getElementById('m-' + pinId) : null;
       var y0 = anchor ? anchor.getBoundingClientRect().top : null;
       var url = '/c/' + uuid + '?leaf=' + leaf;
       fetch(url + '&partial=1', { headers: { 'X-Requested-With': 'fetch' } })
@@ -96,8 +150,8 @@
         .then(function (res) {
           if (pad) pad.style.height = '0px';   // release old reserved room before measuring
           thread.innerHTML = res.html;
-          if (anchorId && y0 != null) {
-            var a2 = document.getElementById('m-' + anchorId);
+          if (pinId && y0 != null) {
+            var a2 = document.getElementById('m-' + pinId);
             if (a2) {
               // Hold the fork's parent at the same screen spot. Switching to a short
               // branch can leave the page too short to scroll there, so reserve exactly
@@ -107,28 +161,58 @@
               if (pad && target > maxScroll) pad.style.height = Math.ceil(target - maxScroll) + 'px';
               window.scrollTo(0, Math.max(0, target));
             }
+          } else if (opts.flashId) {
+            // Jumped from the rail: land on the branch's divergence point and flash it.
+            var f = document.getElementById('m-' + opts.flashId);
+            if (f) {
+              f.scrollIntoView({ block: 'center' });
+              f.classList.add('hit');
+              setTimeout(function () { f.classList.remove('hit'); }, 2200);
+            }
           }
           var pl = document.getElementById('pathlen');
           if (pl && res.len) pl.textContent = res.len;
+          paintTree(leaf);
           if (push) history.pushState({ leaf: leaf }, '', url);
         })
         .catch(function () { window.location = url; });  // fall back to a full load
     }
 
-    // One delegated listener survives every thread swap.
+    // One delegated listener survives every thread swap: a message's glyph opens the
+    // tree ringed at that message's segment; the dots pin the fork parent.
     thread.addEventListener('click', function (e) {
+      var g = e.target.closest('button.treelink');
+      if (g && thread.contains(g)) { openTree(g.getAttribute('data-seg')); return; }
       var a = e.target.closest('a.bn-arrow, a.bn-dot');
       if (!a || !thread.contains(a)) return;
       var leaf = leafOf(a.getAttribute('href'));
       if (!leaf) return;
       e.preventDefault();
       var nav = a.closest('.branchnav');
-      swap(leaf, nav && nav.dataset.anchor ? nav.dataset.anchor : null, true);
+      swap(leaf, { pinId: nav && nav.dataset.anchor ? nav.dataset.anchor : null }, true);
     });
+
+    var treeopen = document.getElementById('treeopen');
+    if (treeopen) treeopen.addEventListener('click', function () { openTree(null); });
+
+    if (dialog) {
+      dialog.addEventListener('click', function (e) {
+        // A tree node: jump to that branch -- close, swap in place, flash the divergence.
+        var a = e.target.closest('a.seg');
+        if (a && a.getAttribute('data-leaf')) {
+          e.preventDefault();
+          dialog.close();
+          swap(a.getAttribute('data-leaf'), { flashId: a.getAttribute('data-start') }, true);
+          return;
+        }
+        // The close button, or the backdrop (a click landing on the dialog element).
+        if (e.target.closest('.treedialog-close') || e.target === dialog) dialog.close();
+      });
+    }
 
     window.addEventListener('popstate', function (e) {
       var leaf = (e.state && e.state.leaf) || leafOf(location.search);
-      if (leaf) swap(leaf, null, false);
+      if (leaf) swap(leaf, {}, false);
     });
 
     // Arrived from a search hit (#m-<uuid>): center it and flash it so it stands out.

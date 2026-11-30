@@ -1,0 +1,20 @@
+{# The branch tree: every conversational path as a compact tree of segments (a linear run
+   collapses to one node; forks nest). Rendered once into the pop-over dialog. Each node
+   shows the segment's message count and a preview of the draft that begins it, links to
+   its branch tip, and with JS swaps the thread in place (see detail.html). The current
+   path is lit (.on) and re-lit client-side after a swap; a ring (.here) marks the
+   segment a message glyph was clicked on. `tree` is a forest (parse.build_branch_tree):
+   several heads render side by side. #}
+<ul class="ct-tree">
+{%- for node in tree recursive %}
+  <li>
+    <a class="seg {{ 'on' if node.on_path }}"
+       href="{{ url_for('conversation', uuid=uuid, leaf=node.leaf, _anchor='m-' ~ node.start) }}"
+       data-leaf="{{ node.leaf }}" data-start="{{ node.start }}" data-tips="{{ node.tips | join(' ') }}"
+       title="{{ node.preview or '(empty)' }}" rel="nofollow">
+      <span class="seg-pip"></span><span class="seg-n">{{ node.subtree }}</span><span class="seg-preview">{{ node.preview }}</span>
+    </a>
+    {%- if node.children %}<ul>{{ loop(node.children) }}</ul>{% endif %}
+  </li>
+{%- endfor %}
+</ul>

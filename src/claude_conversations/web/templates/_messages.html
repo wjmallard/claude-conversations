@@ -26,6 +26,9 @@
 </nav>
 {% endif %}
 <article id="m-{{ m.uuid }}" class="msg {{ m.sender }}">
+  {# "you are here": opens the branch tree ringed at this message's segment (JS; see
+     detail.html). m.seg = the segment start computed alongside the switchers. #}
+  {% if branched %}<button type="button" class="treelink" data-seg="{{ m.seg }}" title="show this message in the branch tree" aria-label="show this message in the branch tree"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="3.2" cy="2.6" r="1.5"/><circle cx="3.2" cy="9.4" r="1.5"/><circle cx="8.8" cy="4.2" r="1.5"/><path d="M3.2 4.1v3.8M8.8 5.7c0 1.9-2.6 2.4-4.1 2.6"/></svg></button>{% endif %}
   <div class="who">{{ '🧑' if m.sender == 'human' else '🤖' }} {{ m.sender }}{% if m.created_at %} <span class="muted">&middot; {{ m.created_at | fmt_ts }}</span>{% endif %}</div>
   <div class="content">{{ m.html }}</div>
   {% if m.files %}<div class="attach">📎 {{ m.files | join(', ') }}</div>{% endif %}

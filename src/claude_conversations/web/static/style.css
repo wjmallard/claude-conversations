@@ -94,7 +94,7 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1
 .convhead .convsummary .blk-body > :first-child { margin-top: 0; }
 .convhead .convsummary .blk-body > :last-child { margin-bottom: 0; }
 
-.msg { margin: 16px 0; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.msg { margin: 16px 0; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; position: relative; }
 .msg.human { border-left: 3px solid var(--human); }
 .msg.assistant { border-left: 3px solid var(--asst); }
 .who { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 8px; }
@@ -134,6 +134,49 @@ a.bn-dot:hover .bn-pip { border-color: var(--accent); background: color-mix(in s
 a.bn-dot:hover .bn-num { color: var(--fg); }
 .bn-dot.on .bn-pip { background: var(--accent); border-color: var(--accent); transform: scale(1.15); }
 .bn-dot.on .bn-num { color: var(--accent); font-weight: 600; }
+
+/* branch tree pop-over: every path as a segment tree in a modal dialog (a deep-forked
+   conversation nests far too wide for any sidebar). One node per collapsed segment --
+   pip, message count, a preview of the draft that begins it; the current path is lit in
+   the accent, and a ring marks "you are here" when opened from a message's glyph.
+   Clicking a node swaps the path in place (see detail.html). */
+.treeopen { font: inherit; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer;
+            text-decoration: underline dotted; text-underline-offset: 3px; }
+.treeopen:hover { color: var(--accent); }
+.treelink { position: absolute; top: 9px; right: 10px; display: inline-flex; padding: 4px; color: var(--muted);
+            opacity: .45; background: none; border: 0; cursor: pointer; border-radius: 6px; }
+.treelink:hover { opacity: 1; color: var(--accent); background: var(--code); }
+#treedialog { width: min(880px, 92vw); padding: 0; border: 1px solid var(--line); border-radius: 12px;
+              background: var(--card); color: var(--fg); }
+#treedialog::backdrop { background: rgba(0, 0, 0, .45); }
+.treedialog-inner { display: flex; flex-direction: column; max-height: 84vh; }
+.treedialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+                   padding: 12px 16px; border-bottom: 1px solid var(--line);
+                   font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.treedialog-close { font-size: 20px; line-height: 1; color: var(--muted); background: none; border: 0;
+                    cursor: pointer; padding: 0 4px; }
+.treedialog-close:hover { color: var(--fg); }
+.treedialog-body { overflow: auto; padding: 12px 16px 16px; font-size: 12.5px; }
+.ct-tree, .ct-tree ul { list-style: none; margin: 0; padding: 0; }
+.ct-tree ul { margin-left: 9px; }
+.ct-tree li { position: relative; white-space: nowrap; }
+.ct-tree ul > li { padding-left: 13px; }
+.ct-tree ul > li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 2px solid var(--line); }
+.ct-tree ul > li:last-child::before { bottom: auto; height: 13px; }
+.ct-tree ul > li::after { content: ""; position: absolute; left: 0; top: 13px; width: 9px; border-top: 2px solid var(--line); }
+.seg { display: inline-flex; align-items: center; gap: 7px; padding: 2px 6px; margin: 1px 0; border-radius: 6px;
+       line-height: 1.6; color: var(--muted); text-decoration: none; max-width: 100%; }
+.seg:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); text-decoration: none; }
+.seg-pip { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); background: transparent;
+           box-sizing: border-box; flex: none; }
+.seg-n { font-variant-numeric: tabular-nums; flex: none; }
+.seg-preview { overflow: hidden; text-overflow: ellipsis; max-width: 420px; }
+.seg:hover .seg-pip { border-color: var(--accent); }
+.seg.on { color: var(--accent); }
+.seg.on .seg-pip { background: var(--accent); border-color: var(--accent); }
+.seg.on .seg-n { font-weight: 600; }
+.seg.here { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.seg.here .seg-pip { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 
 /* collapsible blocks (thinking / tool_use / tool_result) */
 .blk { margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
