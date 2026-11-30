@@ -43,6 +43,7 @@ Then select **semantic** mode in the search bar.
 
 | Command | What it does |
 | --- | --- |
+| `cc` | Print a toolbox overview of every command |
 | `cc-initdb` | Create the database and apply `sql/schema.sql`; idempotent, safe to re-run |
 | `cc-initdb --reset` | Wipe the index and rebuild it empty, **keeping the cached embeddings** -- a full re-import then costs no re-embedding |
 | `cc-initdb --reset-hard` | Drop the database outright, cache included; the next `cc-embed` recomputes every vector |
@@ -54,6 +55,8 @@ Then select **semantic** mode in the search bar.
 Run `cc-import` on each new export as it arrives, then `cc-embed`. Both are
 incremental: only conversations that actually changed are rebuilt, and vectors are
 cached by content, so re-embedding happens only for prose that is genuinely new.
+
+`uv run cc` prints a toolbox overview of all commands.
 
 The project's `.envrc` puts `.venv/bin` on PATH via [direnv](https://direnv.net)
 (`direnv allow` once), so inside this directory the `uv run` prefix is

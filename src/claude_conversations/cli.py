@@ -8,6 +8,21 @@ import psycopg
 
 from claude_conversations import config
 
+OVERVIEW = """\
+claude-conversations: claude.ai exports -> Postgres -> local browse + search
+
+  cc-web       Serve the browser and search UI (port from config.yaml)
+  cc-import    Read a claude.ai export .zip into the database (never deletes)
+  cc-embed     Embed prose that has no vector yet, for semantic search (MLX)
+  cc-initdb    Create the database and apply sql/schema.sql; --reset empties
+               the index but keeps the cached embeddings
+  cc-status    Show index counts (conversations / messages / embeddings)
+  cc           Show this overview
+
+Most commands take --help for options. Setup (PostgreSQL, config.yaml, the
+optional semantic extras) is covered in README.md.
+"""
+
 
 def _log():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -58,6 +73,10 @@ def _prefer_lz4() -> bool:
         return True
     except psycopg.Error:
         return False
+
+
+def overview_main():
+    print(OVERVIEW, end="")
 
 
 def initdb_main():
