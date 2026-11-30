@@ -92,6 +92,84 @@ def parent_uuid(msg):
     return p
 
 
+def build_branch_tree(children, newest_leaf, path_uuids):
+    """Collapse a conversation's message tree into a compact tree of BRANCH SEGMENTS --
+    the model behind the branch tree pop-over on the detail view. Pure structure over
+    branch_nav()'s output; no I/O.
+
+    A segment is a maximal run of single-child messages: it ends at a leaf or at a fork,
+    and a fork's drafts each begin a child segment. Linear stretches collapse to one
+    node, so even a heavily edited conversation reads as a small diagram. Clicking a
+    segment opens the newest tip reachable through it.
+
+    Args:
+      children     -- parent uuid (None for a head) -> that slot's child messages, oldest
+                      first, each {uuid, created_at, sender, preview}. The whole tree's
+                      adjacency: branch_nav()["children"].
+      newest_leaf  -- message uuid -> the newest leaf in its subtree: branch_nav()["newest_leaf"].
+      path_uuids   -- set of message uuids on the currently rendered path, to light up.
+
+    Returns a FOREST -- a list of root segments, since a conversation can have several
+    heads (a revised opening prompt forks at the root) -- each a dict:
+      {start, leaf, subtree, on_path, tips, preview, children:[...segments...]}
+    where start is the segment's first (divergence) message, leaf the tip to open,
+    subtree the message count from this segment down, tips every leaf uuid beneath it
+    (so the current path can be re-lit client-side after a swap), and on_path whether the
+    segment lies on the rendered path.
+    """
+    # Subtree message count + leaf-tip set per node, bottom-up in one ITERATIVE post-order
+    # pass. Native recursion over a message chain is unsafe: the longest indexed so far
+    # runs 853 messages from root to leaf, too close to Python's default recursion limit
+    # of 1,000 -- and conversations keep growing.
+    size, tips = {}, {}
+    for head in children.get(None, []):
+        stack = [(head["uuid"], False)]
+        while stack:
+            uuid, done = stack.pop()
+            kids = children.get(uuid, [])
+            if not done:
+                stack.append((uuid, True))
+                for c in kids:
+                    stack.append((c["uuid"], False))
+            elif not kids:
+                size[uuid], tips[uuid] = 1, [uuid]
+            else:
+                size[uuid] = 1 + sum(size[c["uuid"]] for c in kids)
+                tips[uuid] = [t for c in kids for t in tips[c["uuid"]]]
+
+    def make_segment(node):
+        # Collapse the single-child run below `node` into one segment; return it plus the
+        # fork's drafts (each a fresh segment head), or [] at a leaf.
+        chain = [node]
+        cur = node["uuid"]
+        kids = children.get(cur, [])
+        while len(kids) == 1:
+            chain.append(kids[0])
+            cur = kids[0]["uuid"]
+            kids = children.get(cur, [])
+        return {
+            "start": node["uuid"],
+            "leaf": newest_leaf.get(node["uuid"]) or cur,
+            "subtree": size[node["uuid"]],
+            "on_path": any(n["uuid"] in path_uuids for n in chain),
+            "tips": tips[node["uuid"]],
+            "preview": node.get("preview") or "",
+            "children": [],
+        }, kids
+
+    # Assemble the segment forest iteratively as well -- fork depth can be large too, on a
+    # deep conversation that branches at nearly every turn.
+    forest = []
+    stack = [(head, None) for head in reversed(children.get(None, []))]
+    while stack:
+        node, parent = stack.pop()
+        seg, kids = make_segment(node)
+        (forest if parent is None else parent["children"]).append(seg)
+        for c in reversed(kids):
+            stack.append((c, seg))
+    return forest
+
+
 def _tool_result_text(block) -> str:
     """Pull plain text out of a tool_result block's content (web results, text, etc.)."""
     content = block.get("content")
