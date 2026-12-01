@@ -89,7 +89,7 @@ def render_blocks(content) -> Markup:
         if t == "text":
             out.append(_md(b.get("text", "")))
         elif t == "thinking":
-            out.append(_details("thinking", Markup("🧠 thinking"), _md(b.get("text", ""))))
+            out.append(_details("thinking", Markup("🧠 thinking"), _md(b.get("thinking", ""))))
         elif t == "tool_use":
             out.append(_render_tool_use(b))
         elif t == "tool_result":
