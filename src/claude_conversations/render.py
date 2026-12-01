@@ -5,17 +5,35 @@ Assistant/human prose is rendered as Markdown; thinking, tool calls, and tool
 results become collapsible sections. Images are not rendered (by design).
 
 Safety: prose from you/Claude is rendered as Markdown (trusted, local, single
-user). Untrusted web content inside tool results is HTML-escaped and shown as
-plain text -- never rendered as Markdown/HTML.
+user), but HTML written inside it is escaped and shown as text, never handed to
+the browser. Untrusted web content inside tool results is HTML-escaped and shown
+as plain text -- never rendered as Markdown/HTML.
 """
 
 import json
 import re
 
 import markdown as _markdown
+from markdown.extensions import Extension
 from markupsafe import Markup, escape
 
-_MD_EXT = ["fenced_code", "tables", "sane_lists", "nl2br"]
+
+class _EscapeRawHtml(Extension):
+    """Treat HTML typed into a message as text, not as markup for the browser.
+
+    Python-Markdown hands raw HTML through untouched. A message that merely mentions
+    a <script> or <style> tag then opens that element for real, and the browser reads
+    every message after it on the page as script or style text. Without the two
+    raw-HTML handlers a tag is ordinary text and is escaped like any other. Fenced and
+    inline code have handlers of their own and render as before.
+    """
+
+    def extendMarkdown(self, md):
+        md.preprocessors.deregister("html_block")
+        md.inlinePatterns.deregister("html")
+
+
+_MD_EXT = ["fenced_code", "tables", "sane_lists", "nl2br", _EscapeRawHtml()]
 
 # Every summary the export writes opens with its own bold "**Conversation overview**"
 # line, which only repeats the label of the panel it sits in.
